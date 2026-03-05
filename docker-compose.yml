@@ -1,40 +1,25 @@
-version: '2'
 services:
-    db:
-        image: mysql
-        ports:
-            - "3306:3306"
-        environment:
-            MYSQL_ROOT_PASSWORD: root
-            MYSQL_DATABASE: symfony
-            MYSQL_USER: symfony
-            MYSQL_PASSWORD: symfony
-    php:
-        build: ./php-fpm
-        ports:
-            - "9000:9000"
-        volumes:
-            - ./symfony:/var/www/symfony:cached
-            - ./logs/symfony:/var/www/symfony/var/logs:cached
-        links:
-            - db
-    nginx:
-        build: ./nginx
-        ports:
-            - "80:80"
-        links:
-            - php
-        volumes_from:
-            - php
-        volumes:
-            - ./logs/nginx/:/var/log/nginx:cached
-    elk:
-        image: willdurand/elk
-        ports:
-            - "81:80"
-        volumes:
-            - ./elk/logstash:/etc/logstash:cached
-            - ./elk/logstash/patterns:/opt/logstash/patterns:cached
-        volumes_from:
-            - php
-            - nginx
+  nginx:
+    build: ./nginx
+    profiles: ["prod"]
+    ports:
+      - "8080:80"
+    volumes:
+      - ./web:/var/www/html:ro
+      - ./logs/nginx:/var/log/nginx
+    networks:
+      - insight_flow_net
+      - web
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.insight-frontend.rule=Host(`insight.test.polavis.de`)"
+      - "traefik.http.routers.insight-frontend.entrypoints=websecure"
+      - "traefik.http.routers.insight-frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.insight-frontend.service=insight-frontend"
+      - "traefik.http.services.insight-frontend.loadbalancer.server.port=80"
+
+networks:
+  insight_flow_net:
+    driver: bridge
+  web:
+    external: true
